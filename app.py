@@ -11,6 +11,21 @@ import streamlit as st
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "kpss.db")
 OFFICIAL_2026_1_BASE = "https://dokuman.osym.gov.tr/pdfdokuman/2026/KPSS/TERCIH1/"
+OFFICIAL_2026_2_DOCUMENTS = {
+    "ortaogretim": {
+        "table": "https://dokuman.osym.gov.tr/web/2026/12/tablo-1ortaogretim-mezunlarinin-tercihleri-arasinda-gosterebilecegi-kadro-ve-pozisyonlar-wc0ydr-16151005.pdf",
+        "qualification": "https://dokuman.osym.gov.tr/web/2026/12/ortaogretim-mezunlari-cin-nitelik-kodlari-0a88qq-16151653.pdf",
+    },
+    "onlisans": {
+        "table": "https://dokuman.osym.gov.tr/web/2026/12/tablo-2on-lisans-mezunlarinin-tercihleri-arasinda-gosterebilecegi-kadro-ve-pozisyonlar-mbv6da-16151005.pdf",
+        "qualification": "https://dokuman.osym.gov.tr/web/2026/12/on-lisans-mezunlari-cin-nitelik-kodlari-18mp6i-16152004.pdf",
+    },
+    "lisans": {
+        "table": "https://dokuman.osym.gov.tr/web/2026/12/tablo-3-lisans-mezunlarinin-tercihleri-arasinda-gosterebilecegi-kadro-ve-pozisyonlar-9h81io-16151244.pdf",
+        "qualification": "https://dokuman.osym.gov.tr/web/2026/12/lisans-mezunlari-cin-nitelik-kodlari-yas7q7-16152004.pdf",
+    },
+    "special_conditions": "https://dokuman.osym.gov.tr/web/2026/12/ozel-kosullar-5mwc6p-16151653.pdf",
+}
 
 st.set_page_config(page_title="KPSS Tercih Kılavuzu Filtreleme", layout="wide")
 
@@ -74,13 +89,14 @@ def init_db():
             level = "lisans"
         else:
             prefixes = {
-                code[0]
+                code[:4]
                 for code in re.findall(r"\b\d{4}\b", qualification_codes or "")
-                if code.startswith(("2", "3", "4"))
+                if code.startswith(("1", "2", "3", "4"))
             }
             level = {
-                "2": "ortaogretim",
-                "3": "onlisans",
+                "1020": "ortaogretim",
+                "2020": "onlisans",
+                "3020": "lisans",
                 "4": "lisans",
             }.get(next(iter(prefixes))) if len(prefixes) == 1 else None
         if level:
@@ -179,6 +195,29 @@ def fetch_official_2026_1(education_level):
         pdf_sources[0][1],
         education_level,
         source_name=f"ÖSYM KPSS 2026/1 {table_pdf}",
+    )
+    descriptions = parse_and_save_code_descriptions(pdf_sources[1:])
+    return positions, descriptions
+
+
+def fetch_official_2026_2(education_level):
+    documents = OFFICIAL_2026_2_DOCUMENTS
+    pdf_urls = [
+        (f"KPSS 2026/2 {documents[education_level]['table'].rsplit('/', 1)[-1]}",
+         documents[education_level]["table"]),
+        (f"KPSS 2026/2 {documents[education_level]['qualification'].rsplit('/', 1)[-1]}",
+         documents[education_level]["qualification"]),
+        ("KPSS 2026/2 ozel-kosullar.pdf", documents["special_conditions"]),
+    ]
+    pdf_sources = []
+    for source_name, url in pdf_urls:
+        with urlopen(url, timeout=30) as response:
+            pdf_sources.append((source_name, BytesIO(response.read())))
+
+    positions = parse_and_save_pdf(
+        pdf_sources[0][1],
+        education_level,
+        source_name=f"ÖSYM KPSS 2026/2 TABLO-{education_level}",
     )
     descriptions = parse_and_save_code_descriptions(pdf_sources[1:])
     return positions, descriptions
@@ -378,19 +417,25 @@ init_db()
 st.title("KPSS Tercih Kılavuzu Filtreleme")
 education_choice = st.selectbox(
     "Hangi eğitim düzeyi için tercih arıyorsun?",
-    ["Seçim yapın", "Ortaöğretim", "Lisans"],
+    ["Seçim yapın", "Ortaöğretim", "Ön Lisans", "Lisans"],
 )
 if education_choice == "Seçim yapın":
-    st.info("Devam etmek için önce Ortaöğretim veya Lisans seç.")
+    st.info("Devam etmek için bir eğitim düzeyi seç.")
     st.stop()
 
 education_levels = {
     "Ortaöğretim": "ortaogretim",
+    "Ön Lisans": "onlisans",
     "Lisans": "lisans",
 }
 education_level = education_levels[education_choice]
 
 with st.sidebar:
+    period_choice = st.radio(
+        "Tercih dönemi",
+        ["KPSS 2026/2", "KPSS 2026/1"],
+        help="2026/2 için resmî bugün yayımlanan ön lisans tablosu da desteklenir.",
+    )
     st.header(f"{education_choice} tercihleri")
     if st.button(
         f"{education_choice} verilerini ÖSYM'den getir",
@@ -399,9 +444,18 @@ with st.sidebar:
     ):
         try:
             with st.spinner("ÖSYM tablosu ve kod açıklamaları indiriliyor..."):
-                imported_positions, imported_codes = fetch_official_2026_1(
-                    education_level
-                )
+                if period_choice == "KPSS 2026/2":
+                    imported_positions, imported_codes = fetch_official_2026_2(
+                        education_level
+                    )
+                else:
+                    if education_level == "onlisans":
+                        raise ValueError(
+                            "KPSS 2026/1 otomatik kaynağı yalnızca Ortaöğretim ve Lisans tablosunu destekler."
+                        )
+                    imported_positions, imported_codes = fetch_official_2026_1(
+                        education_level
+                    )
         except (URLError, TimeoutError, ValueError) as exc:
             st.error(f"ÖSYM verileri alınamadı: {exc}")
         else:

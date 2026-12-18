@@ -10,10 +10,11 @@ KPSS Tercih Filtreleme, ÖSYM'nin yayımladığı tercih kılavuzlarını PDF fo
 
 ### ÖSYM verilerini içe aktarma
 
-- ÖSYM'nin 2026/1 tercih dönemine ait kadro tablolarını ve nitelik kodu açıklamalarını otomatik olarak indirme.
+- ÖSYM'nin 2026/2 tercih dönemine ait ortaöğretim, ön lisans ve lisans kadro tablolarını ile nitelik kodu açıklamalarını otomatik olarak indirme.
+- 2026/1 tercih dönemine ait ortaöğretim ve lisans tablolarını eski dönem desteği olarak saklama.
 - PDF dosyalarını `pdfplumber` ile işleyerek kadro ve nitelik bilgilerini çıkarma.
 - ÖSYM PDF dosyalarını manuel olarak yükleyebilme.
-- Lisans ve ortaöğretim kadrolarını eğitim düzeyine göre ayrı yönetme.
+- Ortaöğretim, ön lisans ve lisans kadrolarını eğitim düzeyine göre ayrı yönetme.
 - Verileri SQLite veritabanında saklama.
 
 ### Gelişmiş kadro filtreleme
